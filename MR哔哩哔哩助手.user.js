@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MR哔哩哔哩助手-自动宽屏模式|自定义布局|智能连播|打造属于自己的B站
 // @namespace    https://github.com/miaonai
-// @version      1.1.14
+// @version      1.1.16
 // @description  自动宽屏模式|自定义布局|智能连播...更多功能等你体验, 打造属于自己的B站~
 // @author       Mort Rex, MiaoNai
 // @run-at       document-start
@@ -119,7 +119,7 @@
 
     function detectWebStatus() {
         var url = window.location.href;
-        if (url.match('bilibili.com/video/')) { webStatusLog = '视频'; return 0; }
+        if (window.location.pathname.startsWith('/video/')) { webStatusLog = '视频'; return 0; }
         if (url.match('bilibili.com/bangumi/')) { webStatusLog = '影视'; return 1; }
         if (url.match('bilibili.com/list/')) { webStatusLog = '列表'; return 2; }
         if (url.match('space.bilibili.com')) { webStatusLog = '空间'; return 3; }
@@ -140,6 +140,7 @@
     function initGM(key, v) { if (GM_getValue(key) == null) GM_setValue(key, v); }
     initGM('MRMenuSwitch', 1); initGM('MRMenuReadme', 1); initGM('MRPlayerMode', 2);
     initGM('MRMenuMoveNavigationBar', 1); initGM('MRMenuHideFeedbackBtn', 1);
+    initGM('MRMenuHideVideoHeader', 0); initGM('MRMenuBlockCommentDecoration', 0);
     initGM('MRMenuDownLayoutPadding', 1); initGM('MRMenuDownLayoutSearchBarFull', 1);
     initGM('MRMenuPutSendingBarInPlayer', 1); initGM('MRMenuHideVideoInfo', 1);
     initGM('MRMenuDisplayEplist', 1); initGM('MRMenuDisplayTitle', 1);
@@ -168,6 +169,7 @@
         var switchData = {
             playerMode: [['MRMenuNormal', '默认模式'], ['MRMenuAutoWidescreen', '自动宽屏模式'], ['MRMenuFullscreen', '网页全屏模式']],
             customLayout: [
+                ['MRMenuHideVideoHeader', '隐藏顶栏（视频页）'],
                 ['MRMenuMoveNavigationBar', '移动导航栏到视频下方'], ['MRMenuHideFeedbackBtn', '隐藏新版反馈和回到旧版按钮'],
                 ['MRMenuDownLayoutPadding', '调整下方左右边距'], ['MRMenuSearchBarFull', '导航栏搜索框长度占满'],
                 ['MRMenuPutSendingBarInPlayer', '将弹幕栏整合到播放器内'], ['MRMenuHideVideoInfo', '隐藏观看人数和弹幕装填信息'],
@@ -179,6 +181,7 @@
                 ['MRMenuTransparent', '菜单半透明'], ['MRMenuSmartNextPlay', '智能连播 (多集/分P连播, 单集不连播)'],
                 ['MRMenuMoveWindowToTop', '播放器加载完毕后移动窗口到顶部'], ['MRMenuRemoveWidescreenBlack', '去除宽屏模式左右黑边 (竖版视频不生效)'],
                 ['MRMenuRemoveKeyword', '去除评论区蓝色关键字'], ['MRMenuRemoveUselessComment', '去除评论区只有@人的无用评论'],
+                ['MRMenuBlockCommentDecoration', '禁止点击评论区粉丝装扮'],
                 ['MRMenuMoreVideoSpeed', '更多倍速'], ['MRMenuWatchLaterReplaceURL', '稍后再看页面替换网址'],
                 ['MRMenuEscQuitViewImage', '按ESC退出图片预览'], ['MRMenuFixPIPDelay', '修复视频小窗口延迟'],
                 ['MRMenuAlwaysOpenSubtitle', '总是开启字幕']
@@ -235,6 +238,9 @@
             '#MRMenuCloseBtn{width:52px;height:30px;margin:-30px 0px 0px calc(100% - 62px);font-size:16px;text-align:center;line-height:30px;box-sizing:border-box;border:0;border-radius:6px;background-color:var(--bg2);color:var(--textColor);outline:none;user-select:none;box-shadow:rgb(0 0 0 / 10%) 0px 0px 0px 1px!important;transition:.1s;padding:0px 0px 0px 1px}',
             '#MRMenuCloseBtn:hover{color:rgba(255,255,255,1);background-color:var(--closeBtnHoverBg)}',
             '#MRMenuCloseBtn:active{color:rgba(255,255,255,1);background-color:var(--closeBtnActiveBg)}',
+            'html[mr_hide_video_header]{--mr-video-top-gap:8px}',
+            'html[mr_hide_video_header] :is(#app > #playerWrap,.left-container > #playerWrap[mr_layout=true]){margin-top:var(--mr-video-top-gap)!important}',
+            'html[mr_hide_video_header] :is(#biliMainHeader,.bili-header,.custom-navbar),html[mr_hide_video_header] body.custom-navbar-loading::after{display:none!important}',
             '[mr_always_display=true]{display:block!important}',
             '.bpx-player-sending-area[mr_inside_player=true]:before,.bilibili-player-video-bottom-area[mr_inside_player=true]:before{display:none!important}',
             '[mr_inside_player=true]::-webkit-input-placeholder{color:hsla(0,0%,100%,0.6)!important}',
@@ -308,6 +314,7 @@
         GM_registerMenuCommand('菜单', menuClick);
 
         function initPage() {
+            syncVideoHeader();
             loadReadyFunction();
 
             if (GM_getValue('MRPlayerMode') == 0) { autoWidescreen(); }
@@ -350,6 +357,9 @@
             }
         }
 
+        var decorationCursorStyle = document.createElement('style');
+        decorationCursorStyle.textContent = ':host, * { cursor: default !important; }';
+        syncCommentDecoration();
         initPage();
 
         var lastUrl = location.href;
@@ -434,6 +444,7 @@
             }
 
             var simpleToggles = [
+                'MRMenuHideVideoHeader', 'MRMenuBlockCommentDecoration',
                 'MRMenuMoveNavigationBar', 'MRMenuHideFeedbackBtn', 'MRMenuDownLayoutPadding',
                 'MRMenuDownLayoutSearchBarFull', 'MRMenuPutSendingBarInPlayer', 'MRMenuHideVideoInfo',
                 'MRMenuDisplayEplist', 'MRMenuDisplayTitle', 'MRMenuHideFollowBtn',
@@ -530,6 +541,8 @@
             });
 
             var simpleBindings = [
+                ['MRMenuHideVideoHeader', 'MRMenuHideVideoHeader', syncVideoHeader],
+                ['MRMenuBlockCommentDecoration', 'MRMenuBlockCommentDecoration', syncCommentDecoration],
                 ['MRMenuMoveNavigationBar', 'MRMenuMoveNavigationBar', moveNavigationBar],
                 ['MRMenuHideFeedbackBtn', 'MRMenuHideFeedbackBtn', hideFeedbackBtn],
                 ['MRMenuDownLayoutPadding', 'MRMenuDownLayoutPadding', downLayoutPadding],
@@ -689,14 +702,23 @@
             };
         }
 
+        function syncVideoHeader() {
+            document.documentElement.toggleAttribute('mr_hide_video_header', webStatus == 0 && GM_getValue('MRMenuHideVideoHeader') == 1);
+        }
+
+        function setFullscreenVideoHeight(player) {
+            var headerHeight = GM_getValue('MRMenuMoveNavigationBar') == 1 ? '0px' : '64px';
+            player.style.setProperty('height', 'calc(100vh - var(--mr-video-top-gap, ' + headerHeight + '))', 'important');
+        }
+
         function enterFullscreenVideo() {
             (function check() {
                 if (document.getElementsByClassName('bpx-player-ctrl-time-duration')[0] && loadReady) {
                     var player = document.getElementById('bilibili-player');
                     var playerWrap = document.getElementById('playerWrap');
                     if (!player || !playerWrap) return;
-                    var navH = GM_getValue('MRMenuMoveNavigationBar') == 0 ? 'calc(100vh - 64px)' : '100vh';
-                    player.style.cssText += 'width: 100% !important; height: ' + navH + ' !important;';
+                    player.style.setProperty('width', '100%', 'important');
+                    setFullscreenVideoHeight(player);
                     playerWrap.style.cssText += 'height: auto !important; z-index: 50 !important;';
                     var app = document.getElementById('app');
                     var vc = document.getElementsByClassName('video-container-v1')[0];
@@ -916,8 +938,6 @@
                         var app = document.getElementById('app');
                         var pw = document.getElementById('playerWrap');
                         if (app && pw) app.insertBefore(header, pw);
-                        var player = document.getElementById('bilibili-player');
-                        if (player) player.style.height = 'calc(100vh - 64px) !important';
                     } else {
                         headerBar.style.cssText += 'position: relative !important; z-index: 10 !important;';
                         if (webStatus == 0) {
@@ -932,8 +952,10 @@
                             var pc = document.getElementsByClassName('playlist-container')[0];
                             if (app && pc) app.insertBefore(header, pc);
                         }
+                    }
+                    if (webStatus == 0 && GM_getValue('MRPlayerMode') == 2) {
                         var player = document.getElementById('bilibili-player');
-                        if (player) player.style.height = '100vh !important';
+                        if (player) setFullscreenVideoHeight(player);
                     }
                 } else {
                     setTimeout(check, 200);
@@ -1788,6 +1810,31 @@
                     widescreenBlackState.styles.push(saved);
                 });
             }
+        }
+
+        function handleCommentDecoration(event) {
+            // 同一评论区内切换卡片时，pointerover 可能不会传出外层 Shadow DOM。
+            if (event.type === 'pointermove' && !event.target.shadowRoot) return;
+            var card = event.composedPath().find(function (node) { return node.localName === 'bili-comment-user-sailing-card'; });
+            if (event.type === 'pointerover' || event.type === 'pointermove') {
+                // 只在当前卡片内部覆盖链接光标，复用同一个样式节点。
+                var root = card && card.shadowRoot;
+                if (root && root !== decorationCursorStyle.parentNode) root.appendChild(decorationCursorStyle);
+                else if (!root && decorationCursorStyle.parentNode) decorationCursorStyle.remove();
+                return;
+            }
+            if (!card) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+
+        function syncCommentDecoration() {
+            var enabled = GM_getValue('MRMenuBlockCommentDecoration') == 1;
+            if (!enabled) decorationCursorStyle.remove();
+            ['pointerover', 'pointermove', 'click', 'auxclick'].forEach(function (type) {
+                if (enabled) window.addEventListener(type, handleCommentDecoration, true);
+                else window.removeEventListener(type, handleCommentDecoration, true);
+            });
         }
 
         var removeKeywordStarted = false;

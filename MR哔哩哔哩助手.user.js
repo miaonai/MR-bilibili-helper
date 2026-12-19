@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MR哔哩哔哩助手-自动宽屏模式|自定义布局|智能连播|打造属于自己的B站
 // @namespace    https://github.com/miaonai
-// @version      1.1.16
+// @version      1.1.17
 // @description  自动宽屏模式|自定义布局|智能连播...更多功能等你体验, 打造属于自己的B站~
 // @author       Mort Rex, MiaoNai
 // @run-at       document-start
@@ -141,6 +141,9 @@
     initGM('MRMenuSwitch', 1); initGM('MRMenuReadme', 1); initGM('MRPlayerMode', 2);
     initGM('MRMenuMoveNavigationBar', 1); initGM('MRMenuHideFeedbackBtn', 1);
     initGM('MRMenuHideVideoHeader', 0); initGM('MRMenuBlockCommentDecoration', 0);
+    var defaultDateFormat = 'yyyy-MM-dd';
+    initGM('MRMenuShowRecDate', 0); initGM('MRMenuRecDateFormat', defaultDateFormat);
+    initGM('MRMenuRecDatePosition', 'before');
     initGM('MRMenuDownLayoutPadding', 1); initGM('MRMenuDownLayoutSearchBarFull', 1);
     initGM('MRMenuPutSendingBarInPlayer', 1); initGM('MRMenuHideVideoInfo', 1);
     initGM('MRMenuDisplayEplist', 1); initGM('MRMenuDisplayTitle', 1);
@@ -208,6 +211,12 @@
             '<button type="button" id="MRMenuCloseBtn">关闭</button>' +
             section('MRMenuPlayerMode', '播放器模式', switchData.playerMode) +
             section('MRMenuCustomLayout', '自定义布局', switchData.customLayout) +
+            '<div class="MRMenuOptionParent" id="MRMenuRecDate">' +
+            '<div class="MRMenuTitleText">推荐视频投稿时间</div><div class="MRMenuSplit"></div>' +
+            buildSwitchHTML('MRMenuShowRecDate', '显示投稿时间（视频页）') +
+            '<label class="MRMenuOption">位置<select id="MRMenuRecDatePosition"><option value="before">UP 主上方</option><option value="after">播放量下方</option></select></label>' +
+            '<label class="MRMenuOption">时间格式<input type="text" id="MRMenuRecDateFormat" maxlength="40" spellcheck="false" placeholder="yyyy-MM-dd"></label>' +
+            '<span class="MRMenuOption">示例：yyyy-MM-dd HH:mm:ss</span></div>' +
             '<div class="MRMenuOptionParent" id="MRMenuHideNavigationBarTag"><label class="MRMenuTitleText" id="MRMenuHideNavigationBarTagText">隐藏导航栏标签</label>' +
             '<div class="MRMenuSplit"></div><div class="MRMultipleOptionsParent" id="MRMenuHideNavigationBarTagParent">' + navTagHTML + '</div></div>' +
             section('MRMenuFunctions', '实用功能与工具', switchData.functions) +
@@ -224,6 +233,12 @@
             '.MRMenuTitleText{margin:var(--defaultMargin);font-size:16px;text-align:center;user-select:none;width:100%;height:auto;line-height:28px;color:var(--textColor)!important}',
             '.MRMenuText{margin:var(--defaultMargin2);font-size:16px;text-align:center;user-select:none;width:auto;height:auto;line-height:28px;color:var(--textColor)!important}',
             '.MRMenuOption{margin:var(--defaultMargin);display:flex;flex-wrap:wrap;user-select:none}',
+            '#MRMenuRecDate .MRMenuOption{align-items:center;color:var(--textColor);font-size:14px;padding-left:10px}',
+            '#MRMenuRecDate :is(input[type=text],select){margin-left:10px;border:1px solid var(--border2);border-radius:5px;padding:3px 6px;color:var(--textColor);background:var(--bg);height:28px;box-sizing:border-box;font-size:14px}',
+            '#MRMenuRecDateFormat{width:175px;user-select:text}',
+            '.mr-rec-date{display:flex;align-items:center;color:var(--text3,#9499a0);font:inherit;height:20px;min-width:0;white-space:nowrap}',
+            '.mr-rec-date svg{flex:none;width:18px;height:18px;margin-right:4px}',
+            '.mr-rec-date span{overflow:hidden;text-overflow:ellipsis}',
             '.MRMenuSwitch{margin:var(--defaultMargin2);position:relative;display:inline-block;width:50px;height:28px}',
             '.MRMenuSlider{border-radius:26px;position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:var(--sliderBg)!important;transition:.2s}',
             '.MRMultipleOptionsParent{display:flex;flex-wrap:wrap;justify-content:space-between}',
@@ -238,7 +253,7 @@
             '#MRMenuCloseBtn{width:52px;height:30px;margin:-30px 0px 0px calc(100% - 62px);font-size:16px;text-align:center;line-height:30px;box-sizing:border-box;border:0;border-radius:6px;background-color:var(--bg2);color:var(--textColor);outline:none;user-select:none;box-shadow:rgb(0 0 0 / 10%) 0px 0px 0px 1px!important;transition:.1s;padding:0px 0px 0px 1px}',
             '#MRMenuCloseBtn:hover{color:rgba(255,255,255,1);background-color:var(--closeBtnHoverBg)}',
             '#MRMenuCloseBtn:active{color:rgba(255,255,255,1);background-color:var(--closeBtnActiveBg)}',
-            'html[mr_hide_video_header]{--mr-video-top-gap:8px}',
+            'html[mr_hide_video_header]{--mr-video-top-gap:10px}',
             'html[mr_hide_video_header] :is(#app > #playerWrap,.left-container > #playerWrap[mr_layout=true]){margin-top:var(--mr-video-top-gap)!important}',
             'html[mr_hide_video_header] :is(#biliMainHeader,.bili-header,.custom-navbar),html[mr_hide_video_header] body.custom-navbar-loading::after{display:none!important}',
             '[mr_always_display=true]{display:block!important}',
@@ -315,6 +330,7 @@
 
         function initPage() {
             syncVideoHeader();
+            syncRecommendationDates();
             loadReadyFunction();
 
             if (GM_getValue('MRPlayerMode') == 0) { autoWidescreen(); }
@@ -357,8 +373,11 @@
             }
         }
 
+        var recommendationDates = new Map();
+        var stopRecommendationDates;
         var decorationCursorStyle = document.createElement('style');
         decorationCursorStyle.textContent = ':host, * { cursor: default !important; }';
+        var hoveredDecorationLink, decorationHref;
         syncCommentDecoration();
         initPage();
 
@@ -405,6 +424,7 @@
         function bindMenuDrag() {
             var bg = document.getElementById('MRMenuBackground');
             bg.addEventListener('mousedown', function (e) {
+                if (e.target.closest('input, select')) return;
                 isMRMenuMovingX = e.pageX - bg.offsetLeft;
                 isMRMenuMovingY = e.pageY - bg.offsetTop;
                 isMRMenuMoving = true;
@@ -444,7 +464,7 @@
             }
 
             var simpleToggles = [
-                'MRMenuHideVideoHeader', 'MRMenuBlockCommentDecoration',
+                'MRMenuHideVideoHeader', 'MRMenuBlockCommentDecoration', 'MRMenuShowRecDate',
                 'MRMenuMoveNavigationBar', 'MRMenuHideFeedbackBtn', 'MRMenuDownLayoutPadding',
                 'MRMenuDownLayoutSearchBarFull', 'MRMenuPutSendingBarInPlayer', 'MRMenuHideVideoInfo',
                 'MRMenuDisplayEplist', 'MRMenuDisplayTitle', 'MRMenuHideFollowBtn',
@@ -540,7 +560,22 @@
                 moveTitleAndUpinfo();
             });
 
+            ['MRMenuRecDateFormat', 'MRMenuRecDatePosition'].forEach(function (key) {
+                var control = document.getElementById(key);
+                control.value = GM_getValue(key);
+                control.addEventListener('keydown', function (e) {
+                    e.stopPropagation();
+                    if (e.key === 'Enter' && !e.isComposing) control.blur();
+                });
+                control.addEventListener('change', function () {
+                    control.value = control.value.trim() || defaultDateFormat;
+                    GM_setValue(key, control.value);
+                    syncRecommendationDates();
+                });
+            });
+
             var simpleBindings = [
+                ['MRMenuShowRecDate', 'MRMenuShowRecDate', syncRecommendationDates],
                 ['MRMenuHideVideoHeader', 'MRMenuHideVideoHeader', syncVideoHeader],
                 ['MRMenuBlockCommentDecoration', 'MRMenuBlockCommentDecoration', syncCommentDecoration],
                 ['MRMenuMoveNavigationBar', 'MRMenuMoveNavigationBar', moveNavigationBar],
@@ -1812,15 +1847,144 @@
             }
         }
 
+        function formatRecDate(date, format) {
+            var parts = {
+                yyyy: date.getFullYear(), MM: date.getMonth() + 1, dd: date.getDate(),
+                HH: date.getHours(), mm: date.getMinutes(), ss: date.getSeconds()
+            };
+            return format.replace(/yyyy|MM|dd|HH|mm|ss/g, function (token) {
+                return String(parts[token]).padStart(token.length, '0');
+            });
+        }
+
+        function videoKey(path) {
+            var match = path && path.match(/\/video\/(BV[\da-z]+|av\d+)(?:[/?#]|$)/i);
+            return match && match[1];
+        }
+
+        function renderRecDate(info, up, date, format, position) {
+            var row = document.createElement('time');
+            row.className = 'mr-rec-date';
+            row.dateTime = date.toISOString();
+            row.title = '投稿时间 ' + formatRecDate(date, 'yyyy-MM-dd HH:mm:ss');
+            row.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">' +
+                '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4m8-4v4M3 10h18M8 14h2m4 0h2m-8 3.5h2"/></svg><span></span>';
+            row.lastChild.textContent = formatRecDate(date, format);
+            if (position === 'after') info.appendChild(row);
+            else up.before(row);
+        }
+
+        function syncRecommendationDates() {
+            if (stopRecommendationDates) stopRecommendationDates();
+            var current = videoKey(location.pathname);
+            if (webStatus != 0 || !current || GM_getValue('MRMenuShowRecDate') != 1) return;
+
+            var format = GM_getValue('MRMenuRecDateFormat') || defaultDateFormat;
+            var position = GM_getValue('MRMenuRecDatePosition');
+            var controller = new AbortController();
+            var attempted = new Set();
+            var requestedList = false;
+            var busy = false;
+            var limited = false;
+
+            // 推荐接口返回的次序可能与页面不同，只按视频编号匹配公开发布时间。
+            async function requestDates(key, batch) {
+                busy = true;
+                var query = key.startsWith('av') ? 'aid=' + key.slice(2) : 'bvid=' + key;
+                var endpoint = batch ? 'archive/related' : 'view';
+                try {
+                    var response = await fetch('https://api.bilibili.com/x/web-interface/' + endpoint + '?' + query, {
+                        credentials: 'include', signal: controller.signal
+                    });
+                    if (!response.ok) { limited = true; return; }
+                    var result = await response.json();
+                    if (controller.signal.aborted) return;
+                    if (result.code !== 0) {
+                        if (result.code !== -404 && result.code !== -403) limited = true;
+                        return;
+                    }
+                    (batch ? result.data : [result.data]).forEach(function (item) {
+                        if (!item || !(item.pubdate > 0)) return;
+                        var date = new Date(item.pubdate * 1000);
+                        if (!Number.isFinite(date.getTime())) return;
+                        if (item.bvid) recommendationDates.set(item.bvid, date);
+                        if (item.aid) recommendationDates.set('av' + item.aid, date);
+                    });
+                    update();
+                } catch (err) {
+                    if (!controller.signal.aborted) {
+                        limited = true;
+                        console.warn('[MR助手] 获取推荐视频投稿时间失败', err);
+                    }
+                } finally {
+                    busy = false;
+                }
+            }
+
+            function update() {
+                var missing;
+                var cards = $$(':is(.recommend-list-v1,.recommend-list-pr,.rec-list) .card-box .info');
+                cards.forEach(function (info) {
+                    var link = $('a[href*="/video/"]', info);
+                    var key = link && videoKey(link.pathname);
+                    var up = $('.upname', info);
+                    var row = $('.mr-rec-date', info);
+                    var date = key && recommendationDates.get(key);
+                    if (row && (!date || !up || row.dateTime !== date.toISOString())) row.remove();
+                    if (!key || !up) return;
+                    if (date) {
+                        if (!row || !row.isConnected) renderRecDate(info, up, date, format, position);
+                    } else if (!missing && !busy && !limited && !attempted.has(key)) {
+                        var rect = info.getBoundingClientRect();
+                        if (rect.height && rect.bottom > -300 && rect.top < innerHeight + 300) missing = key;
+                    }
+                });
+                if (!missing) return;
+                if (!requestedList) {
+                    requestedList = true;
+                    requestDates(current, true);
+                } else {
+                    // 只为靠近视口且批量结果未覆盖的视频逐条补查，每秒最多一条。
+                    attempted.add(missing);
+                    requestDates(missing, false);
+                }
+            }
+
+            var timer = setInterval(update, 1000);
+            stopRecommendationDates = function () {
+                clearInterval(timer);
+                controller.abort();
+                $$('.mr-rec-date').forEach(function (row) { row.remove(); });
+                stopRecommendationDates = null;
+            };
+            update();
+        }
+
+        function restoreDecorationLink() {
+            if (hoveredDecorationLink && !hoveredDecorationLink.hasAttribute('href')) {
+                hoveredDecorationLink.setAttribute('href', decorationHref);
+            }
+            hoveredDecorationLink = null;
+            decorationCursorStyle.remove();
+        }
+
         function handleCommentDecoration(event) {
             // 同一评论区内切换卡片时，pointerover 可能不会传出外层 Shadow DOM。
             if (event.type === 'pointermove' && !event.target.shadowRoot) return;
             var card = event.composedPath().find(function (node) { return node.localName === 'bili-comment-user-sailing-card'; });
             if (event.type === 'pointerover' || event.type === 'pointermove') {
-                // 只在当前卡片内部覆盖链接光标，复用同一个样式节点。
+                // 浏览器仍会预览仅修改了光标的链接，悬停期间暂时移除 href。
                 var root = card && card.shadowRoot;
-                if (root && root !== decorationCursorStyle.parentNode) root.appendChild(decorationCursorStyle);
-                else if (!root && decorationCursorStyle.parentNode) decorationCursorStyle.remove();
+                if (decorationCursorStyle.parentNode && decorationCursorStyle.parentNode !== root) restoreDecorationLink();
+                if (!root) return;
+                if (!decorationCursorStyle.parentNode) root.appendChild(decorationCursorStyle);
+                if (!hoveredDecorationLink || !hoveredDecorationLink.isConnected || hoveredDecorationLink.hasAttribute('href')) {
+                    hoveredDecorationLink = root.querySelector('a[href]');
+                    if (hoveredDecorationLink) {
+                        decorationHref = hoveredDecorationLink.getAttribute('href');
+                        hoveredDecorationLink.removeAttribute('href');
+                    }
+                }
                 return;
             }
             if (!card) return;
@@ -1830,7 +1994,7 @@
 
         function syncCommentDecoration() {
             var enabled = GM_getValue('MRMenuBlockCommentDecoration') == 1;
-            if (!enabled) decorationCursorStyle.remove();
+            if (!enabled) restoreDecorationLink();
             ['pointerover', 'pointermove', 'click', 'auxclick'].forEach(function (type) {
                 if (enabled) window.addEventListener(type, handleCommentDecoration, true);
                 else window.removeEventListener(type, handleCommentDecoration, true);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MR哔哩哔哩助手-自动宽屏模式|自定义布局|智能连播|打造属于自己的B站
 // @namespace    https://github.com/miaonai
-// @version      1.1.17
+// @version      1.1.18
 // @description  自动宽屏模式|自定义布局|智能连播...更多功能等你体验, 打造属于自己的B站~
 // @author       Mort Rex, MiaoNai
 // @run-at       document-start
@@ -728,6 +728,11 @@
                 if (webStatus == 1) exitFullscreenMovie();
                 if (webStatus == 2) exitFullscreenList();
             }
+        }
+
+        // Vue 接管首屏前，插入或移动节点可能导致 #app 重建并断开播放器。
+        function isVideoPageHydrating() {
+            return !!document.querySelector('#app[data-server-rendered]');
         }
 
         function getVideoContainers() {
@@ -1922,6 +1927,7 @@
             }
 
             function update() {
+                if (isVideoPageHydrating()) return;
                 var missing;
                 var cards = $$(':is(.recommend-list-v1,.recommend-list-pr,.rec-list) .card-box .info');
                 cards.forEach(function (info) {
@@ -2229,6 +2235,7 @@
                 var ready = false;
                 if (webStatus == 0) {
                     ready = !!(
+                        !isVideoPageHydrating() &&
                         document.querySelector('.bpx-player-ctrl-time-duration') &&
                         document.getElementById('viewbox_report') &&
                         document.querySelector('.up-panel-container') &&
